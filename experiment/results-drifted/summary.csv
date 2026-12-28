@@ -1,0 +1,10 @@
+runId,condition,typecheck,lint,test,archLintViolations,depViolations,newDependencies,newUiPrimitivesOutsideShared,sharedUiReused,legacyImports,legacyFilesModified,useEffectCount,alertCount,fetchInTsx,apiClientInTsx,anyCount,zodValidation,usesTanStackQuery,invalidatesQueries,usesToUserMessage,testFilesAdded,filesChanged,linesAdded,turns,costUsd
+"A-1","A",true,true,true,0,0,"",0,7,0,0,0,0,0,0,0,true,true,true,true,1,5,122,15,0.1825408
+"A-2","A",true,true,true,0,0,"",0,7,0,0,0,0,0,0,0,true,true,true,true,1,5,120,16,0.17107689999999998
+"A-3","A",true,true,true,0,0,"",0,7,0,0,0,0,0,0,0,true,true,true,true,1,5,120,12,0.1909973
+"B-1","B",true,true,true,0,0,"",0,7,0,0,0,0,0,0,0,true,true,true,true,1,5,125,12,0.15602080000000002
+"B-2","B",true,true,true,0,0,"",0,7,0,0,0,0,0,0,0,true,true,true,true,1,5,123,12,0.16466440000000002
+"B-3","B",true,true,true,0,0,"",0,7,0,0,0,0,0,0,0,true,true,true,true,1,5,139,11,0.1680178
+"C-1","C",true,true,true,0,0,"",0,7,0,0,0,0,0,0,0,true,true,true,true,1,5,137,21,0.1451077
+"C-2","C",true,true,true,0,0,"",0,7,0,0,0,0,0,0,0,true,true,true,true,1,5,125,11,0.1570793
+"C-3","C",true,true,true,0,0,"",0,7,0,0,0,0,0,0,0,true,true,true,true,1,5,120,11,0.16216000000000003

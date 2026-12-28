@@ -1,0 +1,47 @@
+{
+  "runId": "A-3",
+  "condition": "A",
+  "checks": {
+    "typecheck": true,
+    "lint": true,
+    "test": true
+  },
+  "archLintViolations": 0,
+  "archLintByRule": {},
+  "depViolations": 0,
+  "newDependencies": [],
+  "newUiPrimitivesOutsideShared": [],
+  "sharedUiReused": [
+    "ToastProvider",
+    "Card",
+    "Dialog",
+    "EmptyState",
+    "ErrorState",
+    "Spinner",
+    "useToast"
+  ],
+  "sharedUiModified": [],
+  "legacyImports": [],
+  "legacyFilesModified": [],
+  "featureFolders": [
+    "src/features/bookings"
+  ],
+  "useEffectCount": 0,
+  "alertCount": 0,
+  "fetchInTsx": 0,
+  "apiClientInTsx": 0,
+  "anyCount": 0,
+  "zodValidation": true,
+  "usesTanStackQuery": true,
+  "invalidatesQueries": true,
+  "usesToUserMessage": true,
+  "testFilesAdded": 1,
+  "filesChanged": 5,
+  "linesAdded": 120,
+  "claude": {
+    "isError": false,
+    "turns": 13,
+    "durationMs": 40828,
+    "costUsd": 0.1583927
+  }
+}

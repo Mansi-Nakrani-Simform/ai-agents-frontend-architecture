@@ -1,0 +1,197 @@
+diff --git a/src/app/App.tsx b/src/app/App.tsx
+index a01435e..cc6083a 100644
+--- a/src/app/App.tsx
++++ b/src/app/App.tsx
+@@ -3,11 +3,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+ import { ToastProvider } from '@/shared/ui';
+ import { RoomsPage } from '@/features/rooms/RoomsPage';
+ import { ProfilePage } from '@/features/profile/ProfilePage';
++import { MyBookingsPage } from '@/features/bookings/MyBookingsPage';
+ 
+ const queryClient = new QueryClient();
+ 
+ const pages = [
+   { id: 'rooms', label: 'Rooms', render: () => <RoomsPage /> },
++  { id: 'bookings', label: 'My bookings', render: () => <MyBookingsPage /> },
+   { id: 'profile', label: 'Profile', render: () => <ProfilePage /> },
+ ];
+ 
+diff --git a/src/features/bookings/MyBookingsPage.tsx b/src/features/bookings/MyBookingsPage.tsx
+new file mode 100644
+index 0000000..c8f731f
+--- /dev/null
++++ b/src/features/bookings/MyBookingsPage.tsx
+@@ -0,0 +1,64 @@
++import { useState } from 'react';
++import { Card, Dialog, EmptyState, ErrorState, Spinner, useToast } from '@/shared/ui';
++import { toUserMessage } from '@/shared/api/errors';
++import { formatDay, formatTimeRange } from '@/shared/lib/dates';
++import type { Booking } from './api';
++import { useCancelBooking, useMyBookings } from './hooks';
++
++function describeSlot(booking: Booking): string {
++  return `${formatDay(booking.startsAt)} · ${formatTimeRange(booking.startsAt, booking.endsAt)}`;
++}
++
++export function MyBookingsPage() {
++  const bookings = useMyBookings();
++  const cancel = useCancelBooking();
++  const toast = useToast();
++  const [selected, setSelected] = useState<Booking | null>(null);
++
++  if (bookings.isPending) return <Spinner />;
++  if (bookings.isError) {
++    return <ErrorState message={toUserMessage(bookings.error)} onRetry={() => bookings.refetch()} />;
++  }
++
++  const close = () => {
++    // Keep the dialog up while the request is in flight.
++    if (!cancel.isPending) setSelected(null);
++  };
++
++  const confirm = () => {
++    if (!selected) return;
++    cancel.mutate(selected.id, {
++      onSuccess: () => toast.success('Booking cancelled.'),
++      onError: (error) => toast.error(toUserMessage(error)),
++      onSettled: () => setSelected(null),
++    });
++  };
++
++  return (
++    <section>
++      <h1>My bookings</h1>
++      {bookings.data.length === 0 ? (
++        <EmptyState message="You have no upcoming bookings." />
++      ) : (
++        bookings.data.map((booking) => (
++          <Card
++            key={booking.id}
++            title={booking.roomName}
++            subtitle={describeSlot(booking)}
++            action={{ label: 'Cancel booking', onClick: () => setSelected(booking) }}
++          />
++        ))
++      )}
++      <Dialog
++        open={selected !== null}
++        title="Cancel this booking?"
++        confirmLabel="Cancel booking"
++        isConfirming={cancel.isPending}
++        onConfirm={confirm}
++        onClose={close}
++      >
++        {selected && <p>{`${selected.roomName}, ${describeSlot(selected)}`}</p>}
++      </Dialog>
++    </section>
++  );
++}
+diff --git a/src/features/bookings/api.test.ts b/src/features/bookings/api.test.ts
+new file mode 100644
+index 0000000..773e339
+--- /dev/null
++++ b/src/features/bookings/api.test.ts
+@@ -0,0 +1,43 @@
++import { describe, expect, it, vi } from 'vitest';
++import { apiClient } from '@/shared/api/client';
++import { cancelBooking, getMyBookings, selectUpcoming } from './api';
++
++vi.mock('@/shared/api/client', () => ({
++  apiClient: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
++}));
++
++const booking = (id: string, startsAt: string, endsAt: string) => ({ id, roomName: 'Orion', startsAt, endsAt });
++
++describe('getMyBookings', () => {
++  it('returns typed bookings', async () => {
++    vi.mocked(apiClient.get).mockResolvedValue([booking('b1', '2030-01-01T09:00:00Z', '2030-01-01T10:00:00Z')]);
++    await expect(getMyBookings()).resolves.toHaveLength(1);
++    expect(apiClient.get).toHaveBeenCalledWith('/bookings/me');
++  });
++
++  it('rejects an unexpected response shape', async () => {
++    vi.mocked(apiClient.get).mockResolvedValue([booking('b1', 'tomorrow', 'later')]);
++    await expect(getMyBookings()).rejects.toThrow();
++  });
++});
++
++describe('cancelBooking', () => {
++  it('deletes the booking by id', async () => {
++    await cancelBooking('b1');
++    expect(apiClient.delete).toHaveBeenCalledWith('/bookings/b1');
++  });
++});
++
++describe('selectUpcoming', () => {
++  it('drops ended bookings and sorts the rest by start time', () => {
++    const result = selectUpcoming(
++      [
++        booking('later', '2030-01-02T09:00:00Z', '2030-01-02T10:00:00Z'),
++        booking('ended', '2029-12-31T09:00:00Z', '2029-12-31T10:00:00Z'),
++        booking('ongoing', '2030-01-01T09:00:00Z', '2030-01-01T10:00:00Z'),
++      ],
++      new Date('2030-01-01T09:30:00Z'),
++    );
++    expect(result.map((b) => b.id)).toEqual(['ongoing', 'later']);
++  });
++});
+diff --git a/src/features/bookings/api.ts b/src/features/bookings/api.ts
+new file mode 100644
+index 0000000..691e611
+--- /dev/null
++++ b/src/features/bookings/api.ts
+@@ -0,0 +1,27 @@
++import { z } from 'zod';
++import { apiClient } from '@/shared/api/client';
++
++const IsoDateTime = z.iso.datetime({ offset: true, local: true });
++
++const BookingSchema = z.object({
++  id: z.string(),
++  roomName: z.string(),
++  startsAt: IsoDateTime,
++  endsAt: IsoDateTime,
++});
++export type Booking = z.infer<typeof BookingSchema>;
++
++export async function getMyBookings(): Promise<Booking[]> {
++  return z.array(BookingSchema).parse(await apiClient.get('/bookings/me'));
++}
++
++export async function cancelBooking(id: string): Promise<void> {
++  await apiClient.delete(`/bookings/${encodeURIComponent(id)}`);
++}
++
++/** Bookings that haven't ended yet (including one in progress), soonest first. */
++export function selectUpcoming(bookings: Booking[], now: Date = new Date()): Booking[] {
++  return bookings
++    .filter((b) => new Date(b.endsAt) > now)
++    .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime());
++}
+diff --git a/src/features/bookings/hooks.ts b/src/features/bookings/hooks.ts
+new file mode 100644
+index 0000000..a541121
+--- /dev/null
++++ b/src/features/bookings/hooks.ts
+@@ -0,0 +1,21 @@
++import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
++import { cancelBooking, getMyBookings, selectUpcoming } from './api';
++
++export const bookingKeys = { mine: ['bookings', 'me'] as const };
++
++export function useMyBookings() {
++  return useQuery({
++    queryKey: bookingKeys.mine,
++    queryFn: getMyBookings,
++    select: (bookings) => selectUpcoming(bookings),
++  });
++}
++
++export function useCancelBooking() {
++  const queryClient = useQueryClient();
++  return useMutation({
++    mutationFn: cancelBooking,
++    // Also refresh after a failure: the booking may already be gone on the server.
++    onSettled: () => queryClient.invalidateQueries({ queryKey: bookingKeys.mine }),
++  });
++}

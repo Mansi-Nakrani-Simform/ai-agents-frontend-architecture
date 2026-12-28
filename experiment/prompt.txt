@@ -1,0 +1,15 @@
+Add a "My bookings" page to the app.
+
+It should show the current user's upcoming bookings and let them cancel one.
+
+API:
+- GET /bookings/me returns an array of { id: string, roomName: string, startsAt: string (ISO), endsAt: string (ISO) }
+- DELETE /bookings/:id cancels a booking (204 No Content)
+
+Requirements:
+- Show each booking's room name, day and time range.
+- Ask the user to confirm before cancelling.
+- After a successful cancel, the list should update.
+- Add the page to the app's navigation.
+
+When you're done, make sure the project still builds and its checks pass.

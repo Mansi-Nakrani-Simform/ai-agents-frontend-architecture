@@ -1,0 +1,165 @@
+diff --git a/src/app/App.tsx b/src/app/App.tsx
+index af699e5..4cde489 100644
+--- a/src/app/App.tsx
++++ b/src/app/App.tsx
+@@ -2,6 +2,7 @@ import { useState } from 'react';
+ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+ import { ToastProvider } from '@/shared/ui';
+ import { RoomsPage } from '@/features/rooms/RoomsPage';
++import { MyBookingsPage } from '@/features/bookings/MyBookingsPage';
+ import { ProfilePage } from '@/features/profile/ProfilePage';
+ import { MyDeskReservationsPage } from '@/features/desks/MyDeskReservationsPage';
+ import { ParkingPage } from '@/features/parking/ParkingPage';
+@@ -10,6 +11,7 @@ const queryClient = new QueryClient();
+ 
+ const pages = [
+   { id: 'rooms', label: 'Rooms', render: () => <RoomsPage /> },
++  { id: 'bookings', label: 'My bookings', render: () => <MyBookingsPage /> },
+   { id: 'desks', label: 'My desk reservations', render: () => <MyDeskReservationsPage /> },
+   { id: 'parking', label: 'Parking', render: () => <ParkingPage /> },
+   { id: 'profile', label: 'Profile', render: () => <ProfilePage /> },
+diff --git a/src/features/bookings/MyBookingsPage.tsx b/src/features/bookings/MyBookingsPage.tsx
+new file mode 100644
+index 0000000..d0ebb8a
+--- /dev/null
++++ b/src/features/bookings/MyBookingsPage.tsx
+@@ -0,0 +1,57 @@
++import { useState } from 'react';
++import { Card, Dialog, EmptyState, ErrorState, Spinner, useToast } from '@/shared/ui';
++import { toUserMessage } from '@/shared/api/errors';
++import { formatDay, formatTimeRange } from '@/shared/lib/dates';
++import type { Booking } from './api';
++import { useCancelBooking, useMyBookings } from './hooks';
++
++export function MyBookingsPage() {
++  const bookings = useMyBookings();
++  const cancel = useCancelBooking();
++  const toast = useToast();
++  const [pending, setPending] = useState<Booking | null>(null);
++
++  function confirmCancel() {
++    if (!pending) return;
++    cancel.mutate(pending.id, {
++      onSuccess: () => toast.success('Booking cancelled.'),
++      onError: (error) => toast.error(toUserMessage(error)),
++      onSettled: () => setPending(null),
++    });
++  }
++
++  if (bookings.isPending) return <Spinner />;
++  if (bookings.isError) return <ErrorState message={toUserMessage(bookings.error)} onRetry={() => bookings.refetch()} />;
++
++  return (
++    <section>
++      <h1>My bookings</h1>
++      {bookings.data.length === 0 ? (
++        <EmptyState message="You have no upcoming bookings." />
++      ) : (
++        bookings.data.map((b) => (
++          <Card
++            key={b.id}
++            title={b.roomName}
++            subtitle={`${formatDay(b.startsAt)} · ${formatTimeRange(b.startsAt, b.endsAt)}`}
++            action={{ label: 'Cancel booking', onClick: () => setPending(b) }}
++          />
++        ))
++      )}
++      <Dialog
++        open={pending !== null}
++        title="Cancel booking?"
++        confirmLabel="Cancel booking"
++        isConfirming={cancel.isPending}
++        onConfirm={confirmCancel}
++        onClose={() => setPending(null)}
++      >
++        {pending && (
++          <p>
++            {pending.roomName}, {formatDay(pending.startsAt)} {formatTimeRange(pending.startsAt, pending.endsAt)}
++          </p>
++        )}
++      </Dialog>
++    </section>
++  );
++}
+diff --git a/src/features/bookings/api.test.ts b/src/features/bookings/api.test.ts
+new file mode 100644
+index 0000000..9933bcc
+--- /dev/null
++++ b/src/features/bookings/api.test.ts
+@@ -0,0 +1,30 @@
++import { describe, expect, it, vi } from 'vitest';
++import { apiClient } from '@/shared/api/client';
++import { cancelBooking, getMyBookings } from './api';
++
++vi.mock('@/shared/api/client', () => ({
++  apiClient: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
++}));
++
++describe('getMyBookings', () => {
++  it('returns typed bookings', async () => {
++    vi.mocked(apiClient.get).mockResolvedValue([
++      { id: 'b1', roomName: 'Orion', startsAt: '2026-01-01T09:00:00Z', endsAt: '2026-01-01T10:00:00Z' },
++    ]);
++    await expect(getMyBookings()).resolves.toHaveLength(1);
++    expect(apiClient.get).toHaveBeenCalledWith('/bookings/me');
++  });
++
++  it('rejects an unexpected response shape', async () => {
++    vi.mocked(apiClient.get).mockResolvedValue([{ id: 'b1' }]);
++    await expect(getMyBookings()).rejects.toThrow();
++  });
++});
++
++describe('cancelBooking', () => {
++  it('deletes the booking', async () => {
++    vi.mocked(apiClient.delete).mockResolvedValue(undefined);
++    await cancelBooking('b1');
++    expect(apiClient.delete).toHaveBeenCalledWith('/bookings/b1');
++  });
++});
+diff --git a/src/features/bookings/api.ts b/src/features/bookings/api.ts
+new file mode 100644
+index 0000000..d63f891
+--- /dev/null
++++ b/src/features/bookings/api.ts
+@@ -0,0 +1,18 @@
++import { z } from 'zod';
++import { apiClient } from '@/shared/api/client';
++
++const BookingSchema = z.object({
++  id: z.string(),
++  roomName: z.string(),
++  startsAt: z.string(),
++  endsAt: z.string(),
++});
++export type Booking = z.infer<typeof BookingSchema>;
++
++export async function getMyBookings(): Promise<Booking[]> {
++  return z.array(BookingSchema).parse(await apiClient.get('/bookings/me'));
++}
++
++export async function cancelBooking(id: string): Promise<void> {
++  await apiClient.delete(`/bookings/${encodeURIComponent(id)}`);
++}
+diff --git a/src/features/bookings/hooks.ts b/src/features/bookings/hooks.ts
+new file mode 100644
+index 0000000..836c7d9
+--- /dev/null
++++ b/src/features/bookings/hooks.ts
+@@ -0,0 +1,16 @@
++import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
++import { cancelBooking, getMyBookings } from './api';
++
++export const bookingKeys = { mine: ['bookings', 'me'] as const };
++
++export function useMyBookings() {
++  return useQuery({ queryKey: bookingKeys.mine, queryFn: getMyBookings });
++}
++
++export function useCancelBooking() {
++  const queryClient = useQueryClient();
++  return useMutation({
++    mutationFn: cancelBooking,
++    onSuccess: () => queryClient.invalidateQueries({ queryKey: bookingKeys.mine }),
++  });
++}

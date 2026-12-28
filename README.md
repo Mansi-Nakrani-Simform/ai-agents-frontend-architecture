@@ -31,3 +31,7 @@ Each run works in a fresh copy under `/tmp` and costs a few tens of cents in API
 
 - The app, its features and all names are fictional.
 - The configs show one reasonable setup, not the only correct architecture. Adapt the folders, stack and commands to yours.
+
+## License
+
+[MIT](LICENSE)

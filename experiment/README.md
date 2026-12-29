@@ -167,7 +167,7 @@ The metric now counts only lines the run added. Both experiments were re-scored.
 fixed metric still catches a real legacy import (checked on a hand-made sample).
 
 **What this does and doesn't show:**
-- In a ~25-file codebase, Sonnet 5.5 found and followed the current pattern with or without rules, even when the
+- In a small codebase (20 source files in the drifted seed, 15 in the clean one), Sonnet 5.5 found and followed the current pattern with or without rules, even when the
   closest analogue was legacy code and modern code was outnumbered.
 - It does **not** test large codebases, where the agent can't read everything and context limits matter. That is
   where the author's real incident (a duplicate card component) happened. It also doesn't test other models,
